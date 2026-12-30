@@ -2,7 +2,7 @@
 using Comfort.Common;
 using DebugTools.FreeCamera;
 using EFT;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace DebugTools.Patches;

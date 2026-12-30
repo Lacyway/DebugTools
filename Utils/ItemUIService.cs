@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace DebugTools.Utils;
 
@@ -16,10 +17,18 @@ public sealed class ItemUIService
 
     public async Task Init()
     {
+        await WaitForLocales(Singleton<ItemFactory>.Instance.ItemTemplates["55d355e64bdc2d962f8b4569"]);
+        await Task.Run(CacheItems);
+
+        DT_Plugin.DT_Logger.LogInfo($"Cached {_itemDataCache.Length} items");
+    }
+
+    private void CacheItems()
+    {
+        using var thread = MainThread.AttachToIl2Cpp();
+
         var itemFactory = Singleton<ItemFactory>.Instance;
         var items = new List<ItemData>(itemFactory.ItemTemplates.Count);
-
-        await WaitForLocales(itemFactory.ItemTemplates["55d355e64bdc2d962f8b4569"]);
 
         foreach ((var tpl, var item) in itemFactory.ItemTemplates)
         {
@@ -47,8 +56,6 @@ public sealed class ItemUIService
         }
 
         _itemDataCache = [.. items];
-
-        DT_Plugin.DT_Logger.LogInfo($"Cached {_itemDataCache.Length} items");
     }
 
     private async Task WaitForLocales(ItemTemplate itemTemplate)

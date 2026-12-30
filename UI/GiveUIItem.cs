@@ -1,4 +1,6 @@
-﻿using Comfort.Common;
+﻿using System;
+using Comfort.Common;
+using DebugTools.UI;
 using DebugTools.Utils;
 using EFT.UI;
 using TMPro;
@@ -7,23 +9,28 @@ using UnityEngine.UI;
 
 public sealed class GiveUIItem : MonoBehaviour
 {
-    [SerializeField] public GameObject Overlay;
+    [PrefabPath("Content/Overlay")] public GameObject Overlay;
 
-    [SerializeField] public Image ItemImage;
+    [PrefabPath("Content/ItemImage")] public Image ItemImage;
 
-    [SerializeField] public TMP_Text ItemText;
+    [PrefabPath("Content/ItemText")] public TMP_Text ItemText;
 
-    [SerializeField] public Button SpawnButton;
+    [PrefabPath("Content/Buttons/SpawnButton")] public Button SpawnButton;
 
-    [SerializeField] public Button AddButton;
+    [PrefabPath("Content/Buttons/AddButton")] public Button AddButton;
 
     public ItemIcon ItemIcon;
     private ItemData _data;
 
     private static readonly Vector2 _maxContainerSize = new(160f, 160f);
 
+    public GiveUIItem(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private void Awake()
     {
+        PrefabWiring.Wire(this);
         SetInteractable(false);
     }
 

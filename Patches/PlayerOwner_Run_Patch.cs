@@ -2,16 +2,16 @@
 using Comfort.Common;
 using DebugTools.FreeCamera;
 using EFT;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace DebugTools.Patches;
 
-internal sealed class PlayerOwner_vmethod_0_Patch : ModulePatch
+internal sealed class PlayerOwner_Run_Patch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
         return typeof(PlayerOwner)
-            .GetMethod(nameof(PlayerOwner.vmethod_0));
+            .GetMethod(nameof(PlayerOwner.Run));
     }
 
     [PatchPrefix]

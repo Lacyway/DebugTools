@@ -1,3 +1,5 @@
+using System;
+using DebugTools.UI;
 using DG.Tweening;
 using EFT;
 using TMPro;
@@ -7,28 +9,28 @@ using UnityEngine.UI;
 public class ListPlayer : MonoBehaviour
 {
 #pragma warning disable CS0649
-    [SerializeField]
+    [PrefabPath("BGBorder")]
     private Image BackgroundBorder;
 
-    [SerializeField]
+    [PrefabPath("BGBorder/BG")]
     private Image Background;
 
-    [SerializeField]
+    [PrefabPath("BGBorder/BG/HealthBarBorder/HealthBar/HealthText")]
     private TMP_Text HPText;
 
-    [SerializeField]
+    [PrefabPath("BGBorder/BG/NameBackgroundBorder/NameBackground/NameText")]
     private TMP_Text NameText;
 
-    [SerializeField]
+    [PrefabPath("BGBorder/BG/FactionBackgroundBorder/FactionBackground/FactionText")]
     private TMP_Text FactionText;
 
-    [SerializeField]
+    [PrefabPath("BGBorder/BG/HealthBarBorder/HealthBar")]
     private Image HPBackground;
 
-    [SerializeField]
+    [PrefabPath("BGBorder/BG/NameBackgroundBorder/NameBackground")]
     private Image NameBackground;
 
-    [SerializeField]
+    [PrefabPath("BGBorder/BG/FactionBackgroundBorder/FactionBackground")]
     private Image FactionBackground;
 #pragma warning restore CS0649
 
@@ -36,6 +38,10 @@ public class ListPlayer : MonoBehaviour
 
     public Player Player { get; private set; }
     private int _lastHealth;
+
+    public ListPlayer(IntPtr pointer) : base(pointer)
+    {
+    }
 
     /// <summary>
     /// Updates values
@@ -55,6 +61,9 @@ public class ListPlayer : MonoBehaviour
 
     public void Init(Player player)
     {
+        // Not in Awake, which doesn't run while the free cam UI is hidden
+        PrefabWiring.Wire(this);
+
         NameText.text = player.Profile.GetCorrectedNickname();
         NameText.ForceMeshUpdate(true);
         LayoutRebuilder.ForceRebuildLayoutImmediate(NameBackground.rectTransform);

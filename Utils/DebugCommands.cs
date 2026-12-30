@@ -6,38 +6,33 @@ using Comfort.Common;
 using Diz.Jobs;
 using Diz.Utils;
 using EFT;
-using EFT.Console.Core;
 using EFT.HealthSystem;
 using EFT.InventoryLogic;
 using EFT.UI;
-using HarmonyLib;
+using SPTushonka.Reflection.Commands;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 
 namespace DebugTools.Utils;
 
 public sealed class DebugCommands
 {
-    [ConsoleCommand("RecreateBackend", "", "", "Recreates the backend")]
-    public sealed class RecreateBackend : AsyncCommand
+    [ConsoleCommand("RecreateBackend", description: "Recreates the backend")]
+    public static async void RecreateBackend()
     {
-        public override object[] ArgumentsValue => [];
-
-        public override async Task Execute()
+        if (Singleton<GameWorld>.Instantiated)
         {
-            if (Singleton<GameWorld>.Instantiated)
-            {
-                LogError("Cannot recreate backend in raid.");
-                return;
-            }
-
-            if (!TarkovApplication.Exist(out var tarkovApp))
-            {
-                LogError("TarkovApp missing");
-                return;
-            }
-
-            await tarkovApp.RecreateCurrentBackend();
+            LogError("Cannot recreate backend in raid.");
+            return;
         }
+
+        if (!TarkovApplication.Exist(out var tarkovApp))
+        {
+            LogError("TarkovApp missing");
+            return;
+        }
+
+        await tarkovApp.RecreateCurrentBackend().AsManaged();
     }
 
     [ConsoleCommand("bring", description: "Teleports all AI to yourself as the host")]
@@ -55,8 +50,12 @@ public sealed class DebugCommands
         {
             if (player.IsAI && player.HealthController.IsAlive)
             {
-                count++;
-                player.Teleport(targetPosition.Original.position + (targetPosition.Original.forward * 2));
+                // Moving only the player makes the bot return to its last position
+                var mover = player.AIData.BotOwner.Mover;
+                if (mover != null && mover.Teleport(targetPosition.Original.position + (targetPosition.Original.forward * 2)))
+                {
+                    count++;
+                }
             }
         }
 
@@ -109,26 +108,6 @@ public sealed class DebugCommands
         }
     }
 
-    [ConsoleCommand("god", description: "Set god mode on/off")]
-    public static void God([ConsoleArgument(false, "true or false to toggle god mode")] bool state)
-    {
-        if (!CheckForGame())
-        {
-            return;
-        }
-
-        var value = state ? 0 : 1;
-        Utilities.GameWorld.MainPlayer.ActiveHealthController.SetDamageCoeff(value);
-        if (value == 0)
-        {
-            LogInfo("God mode on");
-        }
-        else
-        {
-            LogInfo("God mode off");
-        }
-    }
-
     [ConsoleCommand("despawnAllAi", description: "Despawns all AI bots")]
     public static void DespawnAllAI()
     {
@@ -145,7 +124,7 @@ public sealed class DebugCommands
         if (Singleton<AbstractGame>.Instance is LocalGame localGame)
         {
             var gameWorld = Utilities.GameWorld;
-            var botsController = (BotsController)Utilities.BotsControllerField.GetValue(localGame);
+            var botsController = localGame.BotsController;
             if (botsController != null)
             {
                 foreach (var bot in botsController.Bots.BotOwners.ToArray())
@@ -200,8 +179,15 @@ public sealed class DebugCommands
             {
                 if (gameWorld.BtrController != null)
                 {
-                    var btrTransform = Traverse.Create(gameWorld.BtrController.BtrView)
-                        .Field<Transform>("_cachedTransform").Value;
+                    var btrView = gameWorld.BtrController.BtrView;
+                    if (btrView == null || btrView.RouteState == EVehicleRouteState.OnDepot)
+                    {
+                        // The BTR is parked below the map while it's not on its route
+                        LogWarning("The BTR is not on the map right now!");
+                        return;
+                    }
+
+                    var btrTransform = btrView._cachedTransform;
                     if (btrTransform != null)
                     {
                         var myPlayer = gameWorld.MainPlayer;
@@ -265,10 +251,10 @@ public sealed class DebugCommands
         List<ResourceKey> collection = [];
         foreach (var subItem in item.GetAllItems())
         {
-            collection.AddRange(subItem.Template.AllResources);
+            collection.AddRange(subItem.Template.AllResources.ToArray());
         }
         await Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Online,
-            [.. collection], JobYieldPriority.Immediate, null, default);
+            collection.ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(), JobYieldPriority.Immediate, null, Il2CppSystem.Threading.CancellationToken.None).AsManaged();
 
         gameWorld.SetupItem(item, player,
             player.Transform.Original.position + player.Transform.Original.forward + (player.Transform.Original.up / 2), Quaternion.identity);
@@ -356,7 +342,7 @@ public sealed class DebugCommands
             });
 
             Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Online,
-                item.Template.AllResources.ToHashSet(), JobYieldPriority.Immediate)
+                item.Template.AllResources.ToList().ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(), JobYieldPriority.Immediate, null, Il2CppSystem.Threading.CancellationToken.None)
                 .HandleExceptions();
         }
         catch (Exception ex)
@@ -397,7 +383,7 @@ public sealed class DebugCommands
         }
 
         var inventoryScreen = Singleton<CommonUI>.Instance.InventoryScreen;
-        var controller = (InventoryController)Utilities.MainMenuInventoryControllerField.GetValue(inventoryScreen);
+        var controller = inventoryScreen._inventoryController;
 
         var stash = Singleton<ItemFactory>.Instance.CreateFakeStash();
         var grid = stash.Grid;
@@ -439,7 +425,7 @@ public sealed class DebugCommands
             });
 
             Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Online,
-                item.Template.AllResources.ToHashSet(), JobYieldPriority.Immediate)
+                item.Template.AllResources.ToList().ToIl2CppList().Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(), JobYieldPriority.Immediate, null, Il2CppSystem.Threading.CancellationToken.None)
                 .HandleExceptions();
         }
         catch (Exception ex)
@@ -487,7 +473,7 @@ public sealed class DebugCommands
             return;
         }
 
-        var botController = (BotsController)Utilities.BotsControllerField.GetValue(localGame);
+        var botController = localGame.BotsController;
         if (botController == null)
         {
             LogError("BotsController was null!");

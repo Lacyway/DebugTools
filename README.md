@@ -30,7 +30,6 @@ This is not meant to be installed on a normal installation as it might directly 
 	- RecreateBackend (reloads the backend in the main menu)
 	- StopTimer (stops the in-raid timer from counting down)
 	- Clear (clears console output)
-- Options to show all **Unity.Debug** logs
 
 ![Preview1](https://i.imgur.com/YZJY7ne.png)
 
