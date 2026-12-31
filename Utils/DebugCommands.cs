@@ -74,6 +74,73 @@ public sealed class DebugCommands
         localPlayer.ActiveHealthController.RestoreFullHealth();
     }
 
+    [ConsoleCommand("hideFromAI", description: "Toggles if AI can see and hear you")]
+    public static void ToggleHideFromAI()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        Utilities.HiddenFromAI = !Utilities.HiddenFromAI;
+        LogInfo(Utilities.HiddenFromAI ? "Hidden from AI on" : "Hidden from AI off");
+    }
+
+    [ConsoleCommand("infiniteStamina", description: "Toggles infinite stamina")]
+    public static void ToggleInfiniteStamina()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var physical = Utilities.MainPlayer.Physical;
+        var value = !physical.Stamina.ForceMode;
+        physical.Stamina.ForceMode = value;
+        physical.HandsStamina.ForceMode = value;
+        LogInfo(value ? "Infinite stamina on" : "Infinite stamina off");
+    }
+
+    [ConsoleCommand("clearEffects", description: "Removes all negative effects")]
+    public static void ClearEffects()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.RemoveNegativeEffects(EBodyPart.Common);
+        healthController.RemoveIntoxication();
+        LogInfo("Removed negative effects");
+    }
+
+    [ConsoleCommand("refillEnergy", description: "Refills your energy")]
+    public static void RefillEnergy()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.ChangeEnergy(healthController.Energy.Maximum);
+        LogInfo("Refilled energy");
+    }
+
+    [ConsoleCommand("refillHydration", description: "Refills your hydration")]
+    public static void RefillHydration()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.ChangeHydration(healthController.Hydration.Maximum);
+        LogInfo("Refilled hydration");
+    }
+
     [ConsoleCommand("killMe", description: "Kills the local player")]
     public static void KillMe()
     {

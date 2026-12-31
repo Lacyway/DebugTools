@@ -16,8 +16,18 @@ internal sealed class MatchMakerSelectionLocationScreen_Show_Patch : ModulePatch
     }
 
     [PatchPrefix]
-    public static void Prefix()
+    public static void Prefix(IEftSession session)
     {
         Singleton<GlobalConfiguration>.Instance.TimeBeforeDeployLocal = 3;
+
+        if (!DT_Plugin.UnlockMaps.Value)
+        {
+            return;
+        }
+
+        foreach (var pair in session.LocationSettings.locations)
+        {
+            pair.Value.LockedByQuest = false;
+        }
     }
 }

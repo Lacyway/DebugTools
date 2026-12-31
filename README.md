@@ -16,6 +16,10 @@ This is not meant to be installed on a normal installation as it might directly 
 - Debug menu (**F11** by default)
 	- God mode
 	- Heal
+	- Hide from AI
+	- Infinite stamina
+	- Clear negative effects
+	- Refill energy and hydration
 	- Suicide
 	- Spawn Airdrop
 	- Go to BTR
@@ -25,6 +29,7 @@ This is not meant to be installed on a normal installation as it might directly 
 	- Despawn all AI
 	- Change time of day
 	- Change weather
+- Unlock all maps and transits
 - Console commands
 	- All of the debug menu tools included as commands
 	- RecreateBackend (reloads the backend in the main menu)

@@ -31,6 +31,7 @@ internal sealed class DT_Plugin : BasePlugin
     public static ConfigEntry<KeyboardShortcut> GiveItemUIButton { get; set; }
     public static ConfigEntry<KeyboardShortcut> DebugMenuButton { get; set; }
     public static ConfigEntry<bool> CatchBotErrors { get; set; }
+    public static ConfigEntry<bool> UnlockMaps { get; set; }
 
     public static InputTree InputTree
     {
@@ -87,6 +88,9 @@ internal sealed class DT_Plugin : BasePlugin
         CatchBotErrors = Config.Bind("Bots", "Catch Bot Errors",
             false, new ConfigDescription("If bot activation errors should be caught and logged during initialization."));
 
+        UnlockMaps = Config.Bind("World", "Unlock Maps And Transits",
+            false, new ConfigDescription("If all maps and transits should be unlocked, ignoring their quests and access items.\nDoes not change the profile. Restart the game after turning it off."));
+
         Il2CppInjection.RegisterAll(typeof(DT_Plugin).Assembly, Log);
 
         new PlayerOwner_Run_Patch().Enable();
@@ -94,6 +98,13 @@ internal sealed class DT_Plugin : BasePlugin
         new LabsKeycardDebugPatch().Enable();
         new MatchMakerSelectionLocationScreen_Show_Patch().Enable();
         new AbstractLogger_LogError_Patch().Enable();
+        new EnemyInfo_CheckLookEnemy_Patch().Enable();
+        new EnemyInfo_SetVisible_Patch().Enable();
+        new BotHearingSensor_OnSoundPlayedInner_Patch().Enable();
+        new BotsGroup_ReportAboutEnemy_Patch().Enable();
+        new ClientTransitController_TryGetAccessToLocation_Patch().Enable();
+        new TransitCompletedQuestRequirement_Met_Patch().Enable();
+        new TransitController_TryInitRequirementReferences_Patch().Enable();
 
         ConsoleCommandRegistry.RegisterCommandGroup<DebugCommands>();
 

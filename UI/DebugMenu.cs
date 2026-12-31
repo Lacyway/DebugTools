@@ -25,6 +25,11 @@ public sealed class DebugMenu : InputNode
     [PrefabPath("Canvas/Background/Header/CloseButton")] Button CloseButton;
 
     [PrefabPath("Canvas/Layout/Root/Background/GodModeButton")] Button GodModeButton;
+    [PrefabPath("Canvas/Layout/Root/Background/HideFromAIButton")] Button HideFromAIButton;
+    [PrefabPath("Canvas/Layout/Root/Background/InfiniteStaminaButton")] Button InfiniteStaminaButton;
+    [PrefabPath("Canvas/Layout/Root/Background/ClearEffectsButton")] Button ClearEffectsButton;
+    [PrefabPath("Canvas/Layout/Root/Background/RefillEnergyButton")] Button RefillEnergyButton;
+    [PrefabPath("Canvas/Layout/Root/Background/RefillHydrationButton")] Button RefillHydrationButton;
     [PrefabPath("Canvas/Layout/Root/Background/DespawnAIButton")] Button DespawnAIButton;
     [PrefabPath("Canvas/Layout/Root/Background/BringAIButton")] Button BringAIButton;
     [PrefabPath("Canvas/Layout/Root/Background/HealButton")] Button HealButton;
@@ -63,6 +68,16 @@ public sealed class DebugMenu : InputNode
 
         GodModeButton.onClick.AddListener(ToggleGodMode);
         AddTooltip(GodModeButton.gameObject, "Toggle god mode on/off");
+        HideFromAIButton.onClick.AddListener(ToggleHideFromAI);
+        AddTooltip(HideFromAIButton.gameObject, "Toggle if AI can see and hear you");
+        InfiniteStaminaButton.onClick.AddListener(ToggleInfiniteStamina);
+        AddTooltip(InfiniteStaminaButton.gameObject, "Toggle infinite stamina on/off");
+        ClearEffectsButton.onClick.AddListener(ClearEffects);
+        AddTooltip(ClearEffectsButton.gameObject, "Removes all negative effects from your character");
+        RefillEnergyButton.onClick.AddListener(RefillEnergy);
+        AddTooltip(RefillEnergyButton.gameObject, "Refills your energy");
+        RefillHydrationButton.onClick.AddListener(RefillHydration);
+        AddTooltip(RefillHydrationButton.gameObject, "Refills your hydration");
         DespawnAIButton.onClick.AddListener(DespawnAllAI);
         AddTooltip(DespawnAIButton.gameObject, "Despawns all active AI");
         BringAIButton.onClick.AddListener(Bring);
@@ -513,6 +528,68 @@ public sealed class DebugMenu : InputNode
 
         var localPlayer = Utilities.GameWorld.MainPlayer;
         localPlayer.ActiveHealthController.RestoreFullHealth();
+    }
+
+    public void ToggleHideFromAI()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        Utilities.HiddenFromAI = !Utilities.HiddenFromAI;
+        LogInfo(Utilities.HiddenFromAI ? "Hidden from AI on" : "Hidden from AI off");
+    }
+
+    public void ToggleInfiniteStamina()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var physical = Utilities.MainPlayer.Physical;
+        var value = !physical.Stamina.ForceMode;
+        physical.Stamina.ForceMode = value;
+        physical.HandsStamina.ForceMode = value;
+        LogInfo(value ? "Infinite stamina on" : "Infinite stamina off");
+    }
+
+    public void ClearEffects()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.RemoveNegativeEffects(EBodyPart.Common);
+        healthController.RemoveIntoxication();
+        LogInfo("Removed negative effects");
+    }
+
+    public void RefillEnergy()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.ChangeEnergy(healthController.Energy.Maximum);
+        LogInfo("Refilled energy");
+    }
+
+    public void RefillHydration()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.ChangeHydration(healthController.Hydration.Maximum);
+        LogInfo("Refilled hydration");
     }
 
     public void KillMe()
