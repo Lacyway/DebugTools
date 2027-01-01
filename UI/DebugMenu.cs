@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Comfort.Common;
 using DebugTools;
+using DebugTools.UI;
 using DebugTools.Utils;
 using EFT;
 using EFT.Communications;
@@ -12,49 +12,72 @@ using EFT.HealthSystem;
 using EFT.InputSystem;
 using EFT.UI;
 using EFT.Weather;
-using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SPTushonka.Reflection.Il2Cpp;
 using TMPro;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.UI;
 
 public sealed class DebugMenu : InputNode
 {
 #pragma warning disable CS0649
-    [SerializeField] Button CloseButton;
+    [PrefabPath("Canvas/Background/Header/CloseButton")] Button CloseButton;
 
-    [SerializeField] Button GodModeButton;
-    [SerializeField] Button DespawnAIButton;
-    [SerializeField] Button BringAIButton;
-    [SerializeField] Button HealButton;
-    [SerializeField] Button SuicideButton;
-    [SerializeField] Button AirdropButton;
-    [SerializeField] Button GoToBTRButton;
+    [PrefabPath("Canvas/Layout/Root/Background/GodModeButton")] Button GodModeButton;
+    [PrefabPath("Canvas/Layout/Root/Background/HideFromAIButton")] Button HideFromAIButton;
+    [PrefabPath("Canvas/Layout/Root/Background/InfiniteStaminaButton")] Button InfiniteStaminaButton;
+    [PrefabPath("Canvas/Layout/Root/Background/ClearEffectsButton")] Button ClearEffectsButton;
+    [PrefabPath("Canvas/Layout/Root/Background/RefillEnergyButton")] Button RefillEnergyButton;
+    [PrefabPath("Canvas/Layout/Root/Background/RefillHydrationButton")] Button RefillHydrationButton;
+    [PrefabPath("Canvas/Layout/Root/Background/DespawnAIButton")] Button DespawnAIButton;
+    [PrefabPath("Canvas/Layout/Root/Background/BringAIButton")] Button BringAIButton;
+    [PrefabPath("Canvas/Layout/Root/Background/HealButton")] Button HealButton;
+    [PrefabPath("Canvas/Layout/Root/Background/SuicideButton")] Button SuicideButton;
+    [PrefabPath("Canvas/Layout/Root/Background/AirdropButton")] Button AirdropButton;
+    [PrefabPath("Canvas/Layout/Root/Background/GoToBTRButton")] Button GoToBTRButton;
 
-    [SerializeField] TMP_Dropdown SpawnAIDropdown;
-    [SerializeField] TMP_InputField SpawnAIAmountField;
-    [SerializeField] Button SpawnAIButton;
+    [PrefabPath("Canvas/Layout/Root2/Background/SpawnNPCArea/SpawnNPCDropdown")] TMP_Dropdown SpawnAIDropdown;
+    [PrefabPath("Canvas/Layout/Root2/Background/SpawnNPCArea/AmountField")] TMP_InputField SpawnAIAmountField;
+    [PrefabPath("Canvas/Layout/Root2/Background/SpawnNPCArea/SpawnNPCButton")] Button SpawnAIButton;
 
-    [SerializeField] TMP_Dropdown DamageLimbDropdown;
-    [SerializeField] Button DamageLimbButton;
+    [PrefabPath("Canvas/Layout/Root2/Background/DamageLimbArea/DamageLimbDropdown")] TMP_Dropdown DamageLimbDropdown;
+    [PrefabPath("Canvas/Layout/Root2/Background/DamageLimbArea/DamageLimbButton")] Button DamageLimbButton;
 
-    [SerializeField] TMP_InputField HourInputField;
-    [SerializeField] TMP_InputField MinuteInputField;
-    [SerializeField] TMP_Dropdown TimeFlowDropdown;
-    [SerializeField] Button SetTimeButton;
+    [PrefabPath("Canvas/Layout/Root3/Background/TimeOfDayArea/TimeArea/HourField")] TMP_InputField HourInputField;
+    [PrefabPath("Canvas/Layout/Root3/Background/TimeOfDayArea/TimeArea/MinuteField")] TMP_InputField MinuteInputField;
+    [PrefabPath("Canvas/Layout/Root3/Background/TimeFlowArea/TimeFlowDropdown")] TMP_Dropdown TimeFlowDropdown;
+    [PrefabPath("Canvas/Layout/Root3/Background/TimeOfDayArea/TimeArea/SetTimeOfDayButton")] Button SetTimeButton;
 
-    [SerializeField] TMP_Dropdown CloudinessDropdown;
-    [SerializeField] TMP_Dropdown RainTypeDropdown;
-    [SerializeField] TMP_Dropdown WindSpeedDropdown;
-    [SerializeField] TMP_Dropdown FogTypeDropdown;
-    [SerializeField] Button SetWeatherButton;
+    [PrefabPath("Canvas/Layout/Root3/Background/WeatherArea/Row1/CloudinessArea/CloudinessDropdown")] TMP_Dropdown CloudinessDropdown;
+    [PrefabPath("Canvas/Layout/Root3/Background/WeatherArea/Row1/RainTypeArea/RainTypeDropdown")] TMP_Dropdown RainTypeDropdown;
+    [PrefabPath("Canvas/Layout/Root3/Background/WeatherArea/Row2/WindSpeedArea/WindSpeedDropdown")] TMP_Dropdown WindSpeedDropdown;
+    [PrefabPath("Canvas/Layout/Root3/Background/WeatherArea/Row2/FogTypeArea/FogTypeDropdown")] TMP_Dropdown FogTypeDropdown;
+    [PrefabPath("Canvas/Layout/Root3/Background/WeatherArea/SetWeatherButton")] Button SetWeatherButton;
 #pragma warning restore CS0649
+
+    public DebugMenu(IntPtr pointer) : base(pointer)
+    {
+    }
 
     public void Awake()
     {
+        PrefabWiring.Wire(this);
+
         CloseButton.onClick.AddListener(Toggle);
 
         GodModeButton.onClick.AddListener(ToggleGodMode);
         AddTooltip(GodModeButton.gameObject, "Toggle god mode on/off");
+        HideFromAIButton.onClick.AddListener(ToggleHideFromAI);
+        AddTooltip(HideFromAIButton.gameObject, "Toggle if AI can see and hear you");
+        InfiniteStaminaButton.onClick.AddListener(ToggleInfiniteStamina);
+        AddTooltip(InfiniteStaminaButton.gameObject, "Toggle infinite stamina on/off");
+        ClearEffectsButton.onClick.AddListener(ClearEffects);
+        AddTooltip(ClearEffectsButton.gameObject, "Removes all negative effects from your character");
+        RefillEnergyButton.onClick.AddListener(RefillEnergy);
+        AddTooltip(RefillEnergyButton.gameObject, "Refills your energy");
+        RefillHydrationButton.onClick.AddListener(RefillHydration);
+        AddTooltip(RefillHydrationButton.gameObject, "Refills your hydration");
         DespawnAIButton.onClick.AddListener(DespawnAllAI);
         AddTooltip(DespawnAIButton.gameObject, "Despawns all active AI");
         BringAIButton.onClick.AddListener(Bring);
@@ -70,39 +93,39 @@ public sealed class DebugMenu : InputNode
 
         SpawnAIDropdown.ClearOptions();
         List<string> options = [.. Enum.GetNames(typeof(WildSpawnType))];
-        SpawnAIDropdown.AddOptions(options);
+        SpawnAIDropdown.AddOptions(options.ToIl2CppList());
         SpawnAIButton.onClick.AddListener(SpawnAI);
         AddTooltip(SpawnAIButton.gameObject, "Spawns X amount of the selected AI\nHold SHIFT to quick spawn, bypassing spawn limits and spawning it in front of the main player");
 
         DamageLimbDropdown.ClearOptions();
         List<string> options2 = [.. Enum.GetNames(typeof(EBodyPart))];
         options2.RemoveAt(options2.Count - 1); // remove Common
-        DamageLimbDropdown.AddOptions(options2);
+        DamageLimbDropdown.AddOptions(options2.ToIl2CppList());
         DamageLimbButton.onClick.AddListener(DamageLimb);
         AddTooltip(DamageLimbButton.gameObject, "Destroys the selected limb");
 
-        HourInputField.onValidateInput = ValidateHourCharacter;
+        HourInputField.onValidateInput = new Func<string, int, char, char>(ValidateHourCharacter);
         HourInputField.onEndEdit.AddListener(FormatHourLeadingZero);
-        MinuteInputField.onValidateInput = ValidateMinuteCharacter;
+        MinuteInputField.onValidateInput = new Func<string, int, char, char>(ValidateMinuteCharacter);
         MinuteInputField.onEndEdit.AddListener(FormatMinuteLeadingZero);
         TimeFlowDropdown.ClearOptions();
         List<string> options3 = [.. Enum.GetNames(typeof(ETimeFlowType))];
-        TimeFlowDropdown.AddOptions(options3);
+        TimeFlowDropdown.AddOptions(options3.ToIl2CppList());
         TimeFlowDropdown.SetValueWithoutNotify(4);
         SetTimeButton.onClick.AddListener(SetTime);
 
         CloudinessDropdown.ClearOptions();
         List<string> options4 = [.. Enum.GetNames(typeof(ECloudinessType))];
-        CloudinessDropdown.AddOptions(options4);
+        CloudinessDropdown.AddOptions(options4.ToIl2CppList());
         RainTypeDropdown.ClearOptions();
         List<string> options5 = [.. Enum.GetNames(typeof(ERainType))];
-        RainTypeDropdown.AddOptions(options5);
+        RainTypeDropdown.AddOptions(options5.ToIl2CppList());
         WindSpeedDropdown.ClearOptions();
         List<string> options6 = [.. Enum.GetNames(typeof(EWindSpeed))];
-        WindSpeedDropdown.AddOptions(options6);
+        WindSpeedDropdown.AddOptions(options6.ToIl2CppList());
         FogTypeDropdown.ClearOptions();
         List<string> options7 = [.. Enum.GetNames(typeof(EFogType))];
-        FogTypeDropdown.AddOptions(options7);
+        FogTypeDropdown.AddOptions(options7.ToIl2CppList());
         SetWeatherButton.onClick.AddListener(SetWeather);
 
         gameObject.SetActive(false);
@@ -113,12 +136,12 @@ public sealed class DebugMenu : InputNode
 
     public void OnEnable()
     {
-        UIEventSystem.Instance.SetTemporaryStatus(true);
+        UIEventSystem.Instance.SetTemporaryStatus(DT_Plugin.InputEnabler, true);
     }
 
     public void OnDisable()
     {
-        UIEventSystem.Instance.SetTemporaryStatus(false);
+        UIEventSystem.Instance.SetTemporaryStatus(DT_Plugin.InputEnabler, false);
     }
 
     private void AddTooltip(GameObject target, string text)
@@ -204,7 +227,7 @@ public sealed class DebugMenu : InputNode
             return;
         }
 
-        var botController = (BotsController)Utilities.BotsControllerField.GetValue(localGame);
+        var botController = localGame.BotsController;
         if (botController == null)
         {
             LogError("BotsController was null!");
@@ -215,27 +238,35 @@ public sealed class DebugMenu : InputNode
         {
             var player = Utilities.MainPlayer;
             var pos = player.PlayerColliderPointOnCenterAxis(0f) + (player.Velocity * Time.deltaTime) + (player.Transform.forward * 1.5f);
+            // Bots that don't spawn close to the nav mesh are moved to a random spawn point
+            if (!NavMesh.SamplePosition(pos, out var hit, 10f, NavMesh.AllAreas))
+            {
+                LogError("No walkable ground nearby");
+                return;
+            }
+            pos = hit.position;
+
             var botCreator = (BotCreatorClient)botController.BotSpawner._botCreator;
             var closestZone = botController.BotSpawner.GetClosestZone(pos, out var dist);
             var spawnPointMarker = closestZone.SpawnPointMarkers.RandomElement();
             IGetProfileData getProfileData = new GetProfileDataParams(newBotData.Side, newBotData.WildSpawnType,
                 newBotData.Difficulty, newBotData.Time, null, newBotData.KeepZoneOnSpawn);
             var botCreationData = await BotCreationData.Create(getProfileData, botCreator,
-                newBotData.BotsCount, botController.BotSpawner);
+                newBotData.BotsCount, botController.BotSpawner).AsManaged();
             botCreationData._positions.Add(new PositionNote(pos, spawnPointMarker.SpawnPoint.CorePointId, false));
 
 
             foreach (var profile in botCreationData.Profiles)
             {
-                await botCreator.ActivateBot(botCreationData, closestZone, false,
-                    botController.BotSpawner.GetGroupAndSetEnemies,
-                    (botOwner) => botController.BotSpawner.ActivateBotCallback(botOwner, botCreationData, null, false, Stopwatch.StartNew()),
-                    default);
+                await botCreator.ActivateBot(botCreationData, closestZone, new BotSpawnBossAndGroupParams(false, false),
+                    new Func<BotOwner, BotZone, BotSpawnBossAndGroupParams, BotsGroup>(botController.BotSpawner.GetGroupAndSetEnemies),
+                    new Action<BotOwner>((botOwner) => botController.BotSpawner.ActivateBotCallback(botOwner, botCreationData, null, false, Il2CppSystem.Diagnostics.Stopwatch.StartNew())),
+                    Il2CppSystem.Threading.CancellationToken.None).AsManaged();
             }
         }
         else
         {
-            await botController.BotSpawner.ActivateBotsByWave(newBotData);
+            await botController.BotSpawner.ActivateBotsByWave(newBotData).AsManaged();
         }
         LogInfo($"SpawnNPC completed, requested {amount} of {wildSpawnType}");
     }
@@ -275,7 +306,7 @@ public sealed class DebugMenu : InputNode
 
         if (Singleton<AbstractGame>.Instance is LocalGame localGame)
         {
-            var botsController = (BotsController)Utilities.BotsControllerField.GetValue(localGame);
+            var botsController = localGame.BotsController;
             if (botsController != null)
             {
                 foreach (var bot in botsController.Bots.BotOwners.ToArray())
@@ -302,8 +333,12 @@ public sealed class DebugMenu : InputNode
         {
             if (player.IsAI && player.HealthController.IsAlive)
             {
-                count++;
-                player.Teleport(targetPosition.Original.position + (targetPosition.Original.forward * 2));
+                // Moving only the player makes the bot return to its last position
+                var mover = player.AIData.BotOwner.Mover;
+                if (mover != null && mover.Teleport(targetPosition.Original.position + (targetPosition.Original.forward * 2)))
+                {
+                    count++;
+                }
             }
         }
 
@@ -379,8 +414,7 @@ public sealed class DebugMenu : InputNode
             LogError("There is no GameDateTime to change");
             return;
         }
-        var backendTime = Traverse.Create(localGame)
-            .Field<GameDateTime>("_backendDateTime").Value;
+        var backendTime = localGame._backendDateTime;
 
         if (!int.TryParse(HourInputField.text, out var hour) || !int.TryParse(MinuteInputField.text, out var minute))
         {
@@ -401,7 +435,7 @@ public sealed class DebugMenu : InputNode
         DateTime newTime = new(currentTime.Year, currentTime.Month, currentTime.Day, hour,
             minute, currentTime.Second, currentTime.Millisecond);
         gameTime.TimeFactor = newTimeFlow;
-        gameTime.Reset(newTime);
+        gameTime.Reset(newTime.ToIl2Cpp());
 
         LogInfo($"Set time of day to: {hour}:{minute} with a timeflow of {selectedText}");
     }
@@ -496,6 +530,68 @@ public sealed class DebugMenu : InputNode
         localPlayer.ActiveHealthController.RestoreFullHealth();
     }
 
+    public void ToggleHideFromAI()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        Utilities.HiddenFromAI = !Utilities.HiddenFromAI;
+        LogInfo(Utilities.HiddenFromAI ? "Hidden from AI on" : "Hidden from AI off");
+    }
+
+    public void ToggleInfiniteStamina()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var physical = Utilities.MainPlayer.Physical;
+        var value = !physical.Stamina.ForceMode;
+        physical.Stamina.ForceMode = value;
+        physical.HandsStamina.ForceMode = value;
+        LogInfo(value ? "Infinite stamina on" : "Infinite stamina off");
+    }
+
+    public void ClearEffects()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.RemoveNegativeEffects(EBodyPart.Common);
+        healthController.RemoveIntoxication();
+        LogInfo("Removed negative effects");
+    }
+
+    public void RefillEnergy()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.ChangeEnergy(healthController.Energy.Maximum);
+        LogInfo("Refilled energy");
+    }
+
+    public void RefillHydration()
+    {
+        if (!CheckForGame())
+        {
+            return;
+        }
+
+        var healthController = Utilities.MainPlayer.ActiveHealthController;
+        healthController.ChangeHydration(healthController.Hydration.Maximum);
+        LogInfo("Refilled hydration");
+    }
+
     public void KillMe()
     {
         if (!CheckForGame())
@@ -565,8 +661,15 @@ public sealed class DebugMenu : InputNode
             {
                 if (gameWorld.BtrController != null)
                 {
-                    var btrTransform = Traverse.Create(gameWorld.BtrController.BtrView)
-                        .Field<Transform>("_cachedTransform").Value;
+                    var btrView = gameWorld.BtrController.BtrView;
+                    if (btrView == null || btrView.RouteState == EVehicleRouteState.OnDepot)
+                    {
+                        // The BTR is parked below the map while it's not on its route
+                        LogWarning("The BTR is not on the map right now!");
+                        return;
+                    }
+
+                    var btrTransform = btrView._cachedTransform;
                     if (btrTransform != null)
                     {
                         var myPlayer = gameWorld.MainPlayer;
@@ -655,7 +758,7 @@ public sealed class DebugMenu : InputNode
         return ECursorResult.ShowCursor;
     }
 
-    public override void TranslateAxes(ref float[] axes)
+    public override void TranslateAxes(ref Il2CppStructArray<float> axes)
     {
         axes = null;
     }

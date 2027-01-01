@@ -1,44 +1,54 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Comfort.Common;
 using DebugTools;
+using DebugTools.UI;
 using DebugTools.Utils;
 using EFT.InputSystem;
 using EFT.UI;
 using EFT.UI.DragAndDrop;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SPTushonka.Reflection.Il2Cpp;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 public sealed class GiveItemUI : InputNode
 {
-    [SerializeField] public Transform ItemView;
+    [PrefabPath("Canvas/Root/MainPanel/Scroll View/Viewport/Content")] public Transform ItemView;
 
-    [SerializeField] public RectTransform Root;
+    [PrefabPath("Canvas/Root")] public RectTransform Root;
 
-    [SerializeField] public RectTransform Header;
+    [PrefabPath("Canvas/Root/Header")] public RectTransform Header;
 
-    [SerializeField] public GiveUIItem TemplateItem;
+    [PrefabPath("Canvas/Root/MainPanel/Scroll View/Viewport/Content/ItemTemplate")] public GameObject TemplateItem;
 
-    [SerializeField] public TMP_InputField InputField;
+    [PrefabPath("Canvas/Root/SearchBar/SearchField")] public TMP_InputField InputField;
 
-    [SerializeField] public Button SearchButton;
+    [PrefabPath("Canvas/Root/SearchBar/SearchButton")] public Button SearchButton;
 
-    [SerializeField] public Button CloseButton;
+    [PrefabPath("Canvas/Root/Header/CloseButton")] public Button CloseButton;
 
     private readonly List<GiveUIItem> _results = [];
     private TextMeshProUGUI _buttonText;
     private bool _isSearching;
 
+    public GiveItemUI(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private void Awake()
     {
+        PrefabWiring.Wire(this);
+
         SearchButton.onClick.AddListener(async () => await DoSearch(InputField.text));
         InputField.onSubmit.AddListener(async (query) => await DoSearch(query));
         CloseButton.onClick.AddListener(Toggle);
 
         Header.gameObject.AddComponent<UIDragComponent>().Init(Root, true);
         gameObject.SetActive(false);
-        TemplateItem.gameObject.SetActive(false); // sometimes I forget to do so in the editor :oldge:
+        TemplateItem.SetActive(false); // sometimes I forget to do so in the editor :oldge:
 
         _buttonText = SearchButton.transform
             .GetChild(0)
@@ -51,12 +61,12 @@ public sealed class GiveItemUI : InputNode
 
     private void OnEnable()
     {
-        UIEventSystem.Instance.SetTemporaryStatus(true);
+        UIEventSystem.Instance.SetTemporaryStatus(DT_Plugin.InputEnabler, true);
     }
 
     private void OnDisable()
     {
-        UIEventSystem.Instance.SetTemporaryStatus(false);
+        UIEventSystem.Instance.SetTemporaryStatus(DT_Plugin.InputEnabler, false);
     }
 
     private void Update()
@@ -104,12 +114,13 @@ public sealed class GiveItemUI : InputNode
 
             foreach (var item in DT_Plugin.Instance.ItemUIService.DoSearch(query))
             {
-                var newItem = GameObject.Instantiate(TemplateItem, ItemView);
-                newItem.gameObject.SetActive(true);
+                var newObject = GameObject.Instantiate(TemplateItem, ItemView);
+                newObject.SetActive(true);
+                var newItem = newObject.AddComponent<GiveUIItem>();
                 newItem.SetData(item, inRaid);
                 if (item.TemplateInstance != null)
                 {
-                    var icon = await ItemViewFactory.GetItemSpriteAsync(item.TemplateInstance);
+                    var icon = await ItemViewFactory.GetItemSpriteAsync(item.TemplateInstance).AsManaged();
                     if (icon != null)
                     {
                         newItem.SetIcon(icon);
@@ -200,7 +211,7 @@ public sealed class GiveItemUI : InputNode
         return ECursorResult.ShowCursor;
     }
 
-    public override void TranslateAxes(ref float[] axes)
+    public override void TranslateAxes(ref Il2CppStructArray<float> axes)
     {
         axes = null;
     }

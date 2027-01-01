@@ -2,7 +2,7 @@
 using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
-using Diz.Utils;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 
 namespace DebugTools.Utils;
@@ -15,7 +15,7 @@ internal sealed class InternalBundleLoader
 
     public InternalBundleLoader()
     {
-        Task.Run(LoadBundles);
+        _ = LoadBundles();
         Instance = this;
     }
 
@@ -52,7 +52,7 @@ internal sealed class InternalBundleLoader
             else
             {
                 DT_Plugin.DT_Logger.LogFatal("Unknown bundle loaded! Terminating...");
-                AsyncWorker.RunInMainTread(Application.Quit);
+                MainThread.Post(Application.Quit);
             }
         }
     }
@@ -75,6 +75,16 @@ internal sealed class InternalBundleLoader
         }
 
         return _debugToolsBundle.LoadAsset<GameObject>("FreecamUI.prefab");
+    }
+
+    internal GameObject GetListPlayer()
+    {
+        if (_debugToolsBundle == null)
+        {
+            throw new NullReferenceException("GetListPlayer::DebugToolsBundle did not exist!");
+        }
+
+        return _debugToolsBundle.LoadAsset<GameObject>("ListPlayer.prefab");
     }
 
     internal GameObject GetGiveItemUI()

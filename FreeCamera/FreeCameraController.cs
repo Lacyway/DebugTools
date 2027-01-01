@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Comfort.Common;
 using EFT;
 using EFT.CameraControl;
@@ -69,6 +70,10 @@ public sealed class FreeCameraController : MonoBehaviour
     private DisablerCullingObjectBase[] _allCullingObjects;
     private List<PerfectCullingBakeGroup> _previouslyActiveBakeGroups;
     private bool _hasEnabledCulling;
+
+    public FreeCameraController(IntPtr pointer) : base(pointer)
+    {
+    }
 
     private void Awake()
     {
@@ -190,6 +195,7 @@ public sealed class FreeCameraController : MonoBehaviour
                 Player.PlayerBody.PointOfView.Value = EPointOfView.FreeCamera;
                 Player.GetComponent<PlayerCameraController>().UpdatePointOfView();
             }
+            SetExternalCameraControl(Player, true);
             _gamePlayerOwner.enabled = false;
             _freeCamScript.SetActive(true);
 
@@ -233,8 +239,21 @@ public sealed class FreeCameraController : MonoBehaviour
             localPlayer.GetComponent<PlayerCameraController>().UpdatePointOfView();
         }
 
+        SetExternalCameraControl(localPlayer, true);
         _gamePlayerOwner.enabled = false;
         _freeCamScript.SetActive(true);
+    }
+
+    /// <summary>
+    /// The game moves the camera back to the player on every frame unless this is set
+    /// </summary>
+    private static void SetExternalCameraControl(Player localPlayer, bool external)
+    {
+        var controller = localPlayer.GetComponent<PlayerCameraController>();
+        if (controller != null)
+        {
+            controller.ExternalControl = external;
+        }
     }
 
     /// <summary>
@@ -246,6 +265,7 @@ public sealed class FreeCameraController : MonoBehaviour
         // re-enable _gamePlayerOwner
         _gamePlayerOwner.enabled = true;
         _freeCamScript.SetActive(false);
+        SetExternalCameraControl(localPlayer, false);
 
         localPlayer.PointOfView = EPointOfView.FirstPerson;
         CameraManager.Instance.SetOcclusionCullingEnabled(true);
@@ -361,7 +381,6 @@ public sealed class FreeCameraController : MonoBehaviour
 
     private void OnDestroy()
     {
-        Singleton<FreeCameraController>.Release(this);
         Destroy(_cameraParent);
 
         // Destroy FreeCamScript before FreeCamController if exists

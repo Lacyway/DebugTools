@@ -6,6 +6,7 @@ using DebugTools.Utils;
 using EFT;
 using EFT.CameraControl;
 using EFT.Communications;
+using EFT.InventoryLogic;
 using EFT.UI;
 using UnityEngine;
 
@@ -26,6 +27,8 @@ public sealed partial class FreeCamera : MonoBehaviour
 
     private const float _lookSensitivity = 3f;
     private const float _minFov = 10f;
+    private const string _gpnvg18Id = "5c0558060db834001b735271";
+    private const string _t7Id = "5c110624d174af029e69734c";
 
     private Player _currentPlayer;
     private int _lastSpectatedIndex = -1;
@@ -34,8 +37,8 @@ public sealed partial class FreeCamera : MonoBehaviour
     private bool _leftMode;
     private bool _disableInput;
     private bool _showOverlay;
-    private NightVision _nightVision;
-    private ThermalVision _thermalVision;
+    private INightVision _nightVision;
+    private IThermalVision _thermalVision;
     private FreeCameraController _freeCameraController;
     private float _yaw;
     private float _pitch;
@@ -54,6 +57,10 @@ public sealed partial class FreeCamera : MonoBehaviour
     private KeyCode _detachKey;
     private KeyCode _upKey;
     private KeyCode _downKey;
+
+    public FreeCamera(IntPtr pointer) : base(pointer)
+    {
+    }
 
     private void Awake()
     {
@@ -91,8 +98,8 @@ public sealed partial class FreeCamera : MonoBehaviour
         _showOverlay = DT_Plugin.ShowOverlay.Value;
         DT_Plugin.ShowOverlay.SettingChanged += KeybindOverlay_SettingChanged;
 
-        _nightVision = CameraManager.Instance.NightVision;
-        _thermalVision = CameraManager.Instance.ThermalVision;
+        _nightVision = CameraManager.Instance.EffectsController.NightVision;
+        _thermalVision = CameraManager.Instance.EffectsController.ThermalVision;
 
         _freeCameraController = GameWorld.gameObject.GetComponent<FreeCameraController>();
         _originalFov = CameraManager.Instance.Fov;
@@ -104,11 +111,7 @@ public sealed partial class FreeCamera : MonoBehaviour
         }
         var freecamObject = Instantiate(asset);
         freecamObject.transform.SetParent(transform);
-        _freecamUI = freecamObject.GetComponent<FreecamUI>();
-        if (_freecamUI == null)
-        {
-            throw new NullReferenceException("Could not assign FreecamUI");
-        }
+        _freecamUI = freecamObject.AddComponent<FreecamUI>();
         freecamObject.SetActive(false);
         _hidePlayerList = false;
 
@@ -181,6 +184,7 @@ public sealed partial class FreeCamera : MonoBehaviour
         {
             _isFollowing = false;
             transform.parent = null;
+            ReadLookAngles();
         }
     }
 
@@ -576,21 +580,59 @@ public sealed partial class FreeCamera : MonoBehaviour
         {
             if (!_nightVision.On && !_thermalVision.On)
             {
-                _nightVision.On = true;
+                EnableNightVision();
                 _freecamUI.VisionText.SetText("N: Enable thermals");
             }
             else if (_nightVision.On && !_thermalVision.On)
             {
-                _nightVision.On = false;
-                _thermalVision.On = true;
+                SwitchNightVision(false);
+                EnableThermalVision();
                 _freecamUI.VisionText.SetText("N: Disable thermals");
             }
             else if (_thermalVision.On)
             {
-                _thermalVision.On = false;
+                SwitchThermalVision(false);
                 _freecamUI.VisionText.SetText("N: Enable nightvision");
             }
         }
+    }
+
+    private void EnableNightVision()
+    {
+        // The effect stays black until it has the settings of a goggle
+        _nightVision.ApplyTemplate(Singleton<ItemFactory>.Instance.ItemTemplates[_gpnvg18Id].TryCast<NightVisionTemplate>());
+        SwitchNightVision(true);
+
+        // Don't draw the frame of the goggle
+        var controller = _nightVision.TryCast<NightVisionController>();
+        if (controller != null && controller._textureMaskEffect != null)
+        {
+            controller._textureMaskEffect.TryToEnable(controller, false);
+        }
+    }
+
+    private void EnableThermalVision()
+    {
+        _thermalVision.ApplyTemplate(Singleton<ItemFactory>.Instance.ItemTemplates[_t7Id].TryCast<ThermalVisionTemplate>());
+        SwitchThermalVision(true);
+
+        var controller = _thermalVision.TryCast<ThermalVisionController>();
+        if (controller != null && controller._textureMaskEffect != null)
+        {
+            controller._textureMaskEffect.TryToEnable(controller, false);
+        }
+    }
+
+    private void SwitchNightVision(bool state)
+    {
+        _nightVision.StartSwitch(state);
+        _nightVision.FastForwardSwitch();
+    }
+
+    private void SwitchThermalVision(bool state)
+    {
+        _thermalVision.StartSwitch(state);
+        _thermalVision.FastForwardSwitch();
     }
 
     public void JumpToPlayer()
@@ -673,12 +715,12 @@ public sealed partial class FreeCamera : MonoBehaviour
             _freecamUI.gameObject.SetActive(false);
             if (_nightVision != null && _nightVision.On)
             {
-                _nightVision.Switch(false);
+                SwitchNightVision(false);
             }
 
             if (_thermalVision != null && _thermalVision.On)
             {
-                _thermalVision.Switch(false);
+                SwitchThermalVision(false);
             }
 
             var player = Singleton<GameWorld>.Instance.MainPlayer;
@@ -732,12 +774,12 @@ public sealed partial class FreeCamera : MonoBehaviour
                 {
                     if (_nightVision != null && _nightVision.On)
                     {
-                        _nightVision.Switch(false);
+                        SwitchNightVision(false);
                     }
 
                     if (_thermalVision != null && _thermalVision.On)
                     {
-                        _thermalVision.Switch(false);
+                        SwitchThermalVision(false);
                     }
 
                     ForceAddPlayers();
@@ -761,7 +803,11 @@ public sealed partial class FreeCamera : MonoBehaviour
         transform.position = player.Transform.position - (player.Transform.forward * 1.5f) + (player.Transform.up * 2f);
         // look at the head
         transform.LookAt(player.PlayerBones.Head.Original.position, Vector3.up);
+        ReadLookAngles();
+    }
 
+    private void ReadLookAngles()
+    {
         // extract pitch and yaw from rotation
         var euler = transform.eulerAngles;
         _pitch = NormalizeAngle(euler.x);
@@ -794,16 +840,17 @@ public sealed partial class FreeCamera : MonoBehaviour
     private void OnDestroy()
     {
         var gameWorld = GameWorld;
-        if (gameWorld == null)
+        if (gameWorld != null)
         {
-            throw new NullReferenceException("GameWorld was null during cleanup");
+            gameWorld.OnPersonAdd -= OnPlayerSpawned;
         }
-        gameWorld.OnPersonAdd -= OnPlayerSpawned;
-        foreach (var player in GameWorld.AllAlivePlayersList)
+
+        // The GameWorld can already be gone here, so go through the tracked players instead
+        foreach (var listPlayer in _playersTracker.Values)
         {
-            if (player != null)
+            if (listPlayer.Player != null)
             {
-                OnPlayerDestroyed(player);
+                listPlayer.Player.OnIPlayerDeadOrUnspawn -= OnPlayerDestroyed;
             }
         }
 

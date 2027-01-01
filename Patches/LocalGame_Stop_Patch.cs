@@ -1,8 +1,9 @@
 ﻿using System.Reflection;
 using Comfort.Common;
 using DebugTools.FreeCamera;
+using DebugTools.Utils;
 using EFT;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace DebugTools.Patches;
@@ -18,6 +19,8 @@ internal sealed class LocalGame_Stop_Patch : ModulePatch
     [PatchPrefix]
     public static void Prefix()
     {
+        Utilities.HiddenFromAI = false;
+
         if (Singleton<GameWorld>.Instance.gameObject.TryGetComponent<FreeCameraController>(out var controller))
         {
             Object.Destroy(controller);

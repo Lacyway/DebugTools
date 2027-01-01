@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using DebugTools.Utils;
 using EFT;
 
 namespace DebugTools.FreeCamera;
@@ -19,8 +20,8 @@ public sealed partial class FreeCamera
 
         if (!_playersTracker.ContainsKey(player.Id))
         {
-            var newObj = Instantiate(_freecamUI.ListPlayerPrefab, _freecamUI.ListOfPlayers.transform);
-            var listPlayer = newObj.GetComponent<ListPlayer>();
+            var newObj = Instantiate(InternalBundleLoader.Instance.GetListPlayer(), _freecamUI.ListOfPlayers.transform);
+            var listPlayer = newObj.AddComponent<ListPlayer>();
             _playersTracker.Add(player.Id, listPlayer);
             listPlayer.Init((Player)player);
             RecalculatePlayerList();

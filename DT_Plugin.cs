@@ -3,22 +3,26 @@ using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
 using Comfort.Common;
 using DebugTools.Patches;
-using DebugTools.Patches.Logging;
 using DebugTools.Utils;
 using EFT;
 using EFT.InputSystem;
 using EFT.UI;
+using SPTushonka.Reflection.Commands;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 
 namespace DebugTools;
 
 [BepInPlugin("lcw.lacyway.dt", "DebugTools", PluginVersion)]
+[BepInDependency("com.sptushonka.core")]
 [BepInIncompatibility("com.fika.core")] // free cam collides
-internal sealed class DT_Plugin : BaseUnityPlugin
+internal sealed class DT_Plugin : BasePlugin
 {
-    public const string PluginVersion = "1.1.0";
+    public const string PluginVersion = "2.0.0";
 
     public static ConfigEntry<bool> AZERTYMode { get; set; }
     public static ConfigEntry<bool> ShowOverlay { get; set; }
@@ -26,10 +30,8 @@ internal sealed class DT_Plugin : BaseUnityPlugin
     public static ConfigEntry<KeyboardShortcut> FreeCamButton { get; set; }
     public static ConfigEntry<KeyboardShortcut> GiveItemUIButton { get; set; }
     public static ConfigEntry<KeyboardShortcut> DebugMenuButton { get; set; }
-    public static ConfigEntry<bool> LogInfo { get; set; }
-    public static ConfigEntry<bool> LogWarning { get; set; }
-    public static ConfigEntry<bool> LogError { get; set; }
     public static ConfigEntry<bool> CatchBotErrors { get; set; }
+    public static ConfigEntry<bool> UnlockMaps { get; set; }
 
     public static InputTree InputTree
     {
@@ -47,6 +49,9 @@ internal sealed class DT_Plugin : BaseUnityPlugin
         }
     }
 
+    // Unused flag, so that closing a menu doesn't affect the other users of UIEventSystem
+    public const UIEventSystem.EInputEnabler InputEnabler = (UIEventSystem.EInputEnabler)4;
+
     private static InputTree _inputTree;
 
     internal static DT_Plugin Instance { get; private set; }
@@ -59,11 +64,11 @@ internal sealed class DT_Plugin : BaseUnityPlugin
     private DebugMenu _debugMenu;
     private bool _itemsReady;
 
-    private void Awake()
+    public override void Load()
     {
         Instance = this;
 
-        DT_Logger = Logger;
+        DT_Logger = Log;
         DT_Logger.LogInfo($"{nameof(DT_Plugin)} has been loaded.");
 
         AZERTYMode = Config.Bind("Free camera", "AZERTY Mode",
@@ -80,34 +85,34 @@ internal sealed class DT_Plugin : BaseUnityPlugin
         DebugMenuButton = Config.Bind("Key Binds", "Debug Menu Button",
             new KeyboardShortcut(KeyCode.F11), new ConfigDescription("The key used to toggle the debug menu.\nOnly works in raids."));
 
-        LogInfo = Config.Bind("Logging", "Log Info",
-            false, new ConfigDescription("If Unity.LogInfo should be logged to BepInEx."));
-        LogWarning = Config.Bind("Logging", "Log Warning",
-            false, new ConfigDescription("If Unity.LogWarning should be logged to BepInEx."));
-        LogError = Config.Bind("Logging", "Log Error",
-            false, new ConfigDescription("If Unity.LogError should be logged to BepInEx."));
         CatchBotErrors = Config.Bind("Bots", "Catch Bot Errors",
             false, new ConfigDescription("If bot activation errors should be caught and logged during initialization."));
 
-        new PlayerOwner_vmethod_0_Patch().Enable();
+        UnlockMaps = Config.Bind("World", "Unlock Maps And Transits",
+            false, new ConfigDescription("If all maps and transits should be unlocked, ignoring their quests and access items.\nDoes not change the profile. Restart the game after turning it off."));
+
+        Il2CppInjection.RegisterAll(typeof(DT_Plugin).Assembly, Log);
+
+        new PlayerOwner_Run_Patch().Enable();
         new LocalGame_Stop_Patch().Enable();
         new LabsKeycardDebugPatch().Enable();
-        new TasksExtensions_HandleFinishedTask_Patch1().Enable();
-        new TasksExtensions_HandleFinishedTask_Patch2().Enable();
-        new PlayerCameraController_LateUpdate_Transpiler().Enable();
-        new ClientBackendSession_SetBotSettings_Patch().Enable();
-        new BotOwner_method_10_Patch().Enable();
+        new MatchMakerSelectionLocationScreen_Show_Patch().Enable();
+        new AbstractLogger_LogError_Patch().Enable();
+        new EnemyInfo_CheckLookEnemy_Patch().Enable();
+        new EnemyInfo_SetVisible_Patch().Enable();
+        new BotHearingSensor_OnSoundPlayedInner_Patch().Enable();
+        new BotsGroup_ReportAboutEnemy_Patch().Enable();
+        new ClientTransitController_TryGetAccessToLocation_Patch().Enable();
+        new TransitCompletedQuestRequirement_Met_Patch().Enable();
+        new TransitController_TryInitRequirementReferences_Patch().Enable();
 
-        InfoLogPatches.EnableAll();
-        WarningLogPatches.EnableAll();
-        ErrorLogPatches.EnableAll();
-
-        ConsoleScreen.Processor.RegisterCommandGroup<DebugCommands>();
-        ConsoleScreen.Processor.RegisterCommand<DebugCommands.RecreateBackend>();
+        ConsoleCommandRegistry.RegisterCommandGroup<DebugCommands>();
 
         BundleLoader = new InternalBundleLoader();
 
-        _ = Task.Run(CreateItemUIService);
+        AddComponent<DT_Component>();
+
+        _ = CreateItemUIService();
     }
 
     public void CreateGiveItemUI()
@@ -120,9 +125,8 @@ internal sealed class DT_Plugin : BaseUnityPlugin
 
         var giveItemUI = BundleLoader.GetGiveItemUI();
         var newUI = GameObject.Instantiate(giveItemUI);
-        DontDestroyOnLoad(newUI);
-        newUI.transform.SetParent(transform);
-        _giveItemUI = newUI.GetComponent<GiveItemUI>();
+        GameObject.DontDestroyOnLoad(newUI);
+        _giveItemUI = newUI.AddComponent<GiveItemUI>();
     }
 
     public void CreateDebugMenu()
@@ -135,18 +139,12 @@ internal sealed class DT_Plugin : BaseUnityPlugin
 
         var debugTemplate = BundleLoader.GetDebugMenu();
         var copy = GameObject.Instantiate(debugTemplate);
-        DontDestroyOnLoad(copy);
+        GameObject.DontDestroyOnLoad(copy);
         copy.name = "DebugMenu";
-        if (!copy.TryGetComponent<DebugMenu>(out var debugMenu))
-        {
-            DT_Logger.LogError("Could not find DebugMenu when creating it");
-            GameObject.Destroy(copy);
-            return;
-        }
-        _debugMenu = debugMenu;
+        _debugMenu = copy.AddComponent<DebugMenu>();
     }
 
-    private void Update()
+    internal void Update()
     {
         if (GiveItemUIButton.Value.IsDown())
         {
@@ -178,7 +176,7 @@ internal sealed class DT_Plugin : BaseUnityPlugin
     public async Task CreateItemUIService()
     {
         ItemUIService = new ItemUIService();
-        while (!Singleton<ItemFactory>.Instantiated)
+        while (!Singleton<ItemFactory>.Instantiated || Singleton<ItemFactory>.Instance._itemPresets == null)
         {
             await Task.Delay(TimeSpan.FromSeconds(1d));
         }
